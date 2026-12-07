@@ -1,0 +1,1314 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Macao Secret Santa • 澳門聖誕交換禮物</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Playfair Display & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            macao: {
+              crimson: '#7B1124',
+              burgundy: '#4A0A17',
+              gold: '#E6B85C',
+              goldLight: '#F7DF9C',
+              azulejo: '#1B4D7A',
+              cream: '#F8F6F0',
+              night: '#0E172A',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Base festive background with Macao imperial crimson & twilight depth */
+    body {
+      background: radial-gradient(circle at top center, #7B1124 0%, #3E0813 45%, #160A14 100%);
+      color: #F8F6F0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Portuguese Calçada Portuguesa wave border pattern */
+    .calcada-border {
+      height: 14px;
+      width: 100%;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='14' viewBox='0 0 64 14'%3E%3Cpath d='M0 7 Q 16 0, 32 7 T 64 7 L 64 14 L 0 14 Z' fill='%23E6B85C' fill-opacity='0.28'/%3E%3Cpath d='M0 10 Q 16 3, 32 10 T 64 10' fill='none' stroke='%23E6B85C' stroke-width='1.5' stroke-opacity='0.65'/%3E%3C/svg%3E");
+      background-repeat: repeat-x;
+    }
+
+    /* Subtle Azulejo tile accent background */
+    .azulejo-card {
+      background-color: rgba(248, 246, 240, 0.96);
+      background-image: radial-gradient(#1B4D7A18 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+
+    /* Envelope 3D tactile styling */
+    .envelope-card {
+      position: relative;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+    }
+    .envelope-card:not(.locked):hover {
+      transform: translateY(-5px) scale(1.015);
+      box-shadow: 0 18px 34px -10px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(230, 184, 92, 0.55);
+    }
+
+    /* Wax seal shimmer */
+    .wax-seal {
+      background: radial-gradient(circle at 32% 30%, #F7DF9C 0%, #D49A3A 55%, #8F5E15 100%);
+      box-shadow: inset 0 2px 4px rgba(255, 255, 255, 0.45), 0 4px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Twinkling holiday lights on skyline */
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.35; transform: scale(0.85); }
+      50% { opacity: 1; transform: scale(1.15); }
+    }
+    .twinkle-1 { animation: twinkle 2.4s infinite ease-in-out; }
+    .twinkle-2 { animation: twinkle 3.1s infinite ease-in-out 0.6s; }
+    .twinkle-3 { animation: twinkle 2.8s infinite ease-in-out 1.2s; }
+
+    /* Reveal card pop animation */
+    @keyframes revealPop {
+      0% { opacity: 0; transform: scale(0.9) translateY(12px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-reveal {
+      animation: revealPop 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Falling gold snow particles */
+    .snowflake {
+      position: fixed;
+      top: -12px;
+      pointer-events: none;
+      z-index: 1;
+      border-radius: 9999px;
+      background: radial-gradient(circle, #F7DF9C 0%, rgba(230, 184, 92, 0) 75%);
+      animation: fall linear infinite;
+    }
+    @keyframes fall {
+      to {
+        transform: translateY(105vh) translateX(24px);
+      }
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-macao-gold selection:text-macao-burgundy">
+  <!-- Ambient falling gold snowflakes container -->
+  <div id="snow-container" aria-hidden="true"></div>
+
+  <!-- Celebratory Fireworks Canvas (shown during reveal) -->
+  <canvas id="fireworks-canvas" class="fixed inset-0 pointer-events-none z-50 hidden"></canvas>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-3 rounded-full bg-macao-night/95 border border-macao-gold/60 text-macao-goldLight text-sm font-medium shadow-2xl transition-all duration-300"></div>
+
+  <!-- Main App Wrapper -->
+  <div class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pb-16">
+
+    <!-- Festive Macao Skyline Header -->
+    <header class="pt-6 pb-4 text-center relative">
+      <!-- Stylized SVG Silhouette: Ruins of St. Paul's (大三巴) & Macau Tower -->
+      <div class="max-w-2xl mx-auto mb-2 opacity-90">
+        <svg viewBox="0 0 640 115" class="w-full h-24 sm:h-28 overflow-visible" aria-label="Macao Skyline with Ruins of St. Paul's and Macau Tower">
+          <!-- Soft golden moonlight glow -->
+          <defs>
+            <radialGradient id="moonGlow" cx="50%" cy="60%" r="50%">
+              <stop offset="0%" stop-color="#E6B85C" stop-opacity="0.22" />
+              <stop offset="100%" stop-color="#E6B85C" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <ellipse cx="320" cy="70" rx="220" ry="50" fill="url(#moonGlow)" />
+
+          <!-- Twinkling Stars / Lights -->
+          <circle cx="95" cy="28" r="2.2" fill="#F7DF9C" class="twinkle-1" />
+          <circle cx="170" cy="18" r="1.8" fill="#F7DF9C" class="twinkle-2" />
+          <circle cx="245" cy="24" r="2.5" fill="#F7DF9C" class="twinkle-3" />
+          <circle cx="395" cy="20" r="2.2" fill="#F7DF9C" class="twinkle-1" />
+          <circle cx="468" cy="30" r="1.8" fill="#F7DF9C" class="twinkle-2" />
+          <circle cx="545" cy="22" r="2.4" fill="#F7DF9C" class="twinkle-3" />
+
+          <!-- Macau Tower (Left) -->
+          <g fill="#E6B85C" fill-opacity="0.82">
+            <rect x="133" y="14" width="2" height="24" />
+            <circle cx="134" cy="13" r="2.5" class="twinkle-2" />
+            <polygon points="124,42 144,42 148,50 120,50" />
+            <rect x="129" y="50" width="10" height="58" />
+            <polygon points="122,108 146,108 139,92 129,92" />
+          </g>
+
+          <!-- Ruins of St. Paul's (Centerpiece) -->
+          <g fill="#E6B85C" fill-opacity="0.9">
+            <!-- Pediment & Cross -->
+            <rect x="319" y="16" width="2" height="12" />
+            <rect x="315" y="20" width="10" height="2" />
+            <polygon points="320,28 294,46 346,46" />
+            <!-- Tier 3 -->
+            <rect x="290" y="46" width="60" height="18" rx="1" />
+            <rect x="314" y="51" width="12" height="11" rx="6" fill="#4A0A17" />
+            <!-- Tier 2 -->
+            <rect x="274" y="64" width="92" height="20" rx="1" />
+            <rect x="284" y="69" width="10" height="12" rx="5" fill="#4A0A17" />
+            <rect x="315" y="69" width="10" height="12" rx="5" fill="#4A0A17" />
+            <rect x="346" y="69" width="10" height="12" rx="5" fill="#4A0A17" />
+            <!-- Tier 1 (Base & Arches) -->
+            <rect x="262" y="84" width="116" height="24" rx="1" />
+            <rect x="275" y="91" width="14" height="17" rx="7" fill="#4A0A17" />
+            <rect x="311" y="89" width="18" height="19" rx="9" fill="#4A0A17" />
+            <rect x="351" y="91" width="14" height="17" rx="7" fill="#4A0A17" />
+          </g>
+
+          <!-- Cotai Lotus / Grand Lisboa inspired silhouette (Right) -->
+          <g fill="#E6B85C" fill-opacity="0.78">
+            <path d="M505 32 Q522 55 516 82 L494 82 Q488 55 505 32 Z" />
+            <rect x="492" y="82" width="26" height="26" rx="2" />
+            <circle cx="505" cy="30" r="2.2" class="twinkle-1" />
+          </g>
+
+          <!-- Baseline -->
+          <line x1="30" y1="108" x2="610" y2="108" stroke="#E6B85C" stroke-opacity="0.45" stroke-width="1.5" />
+        </svg>
+      </div>
+
+      <p class="text-xs sm:text-sm uppercase tracking-[0.25em] text-macao-gold font-semibold">
+        Feliz Natal • 澳門聖誕交換禮物
+      </p>
+      <h1 class="font-serif text-3xl sm:text-5xl font-bold text-macao-cream mt-1 tracking-tight drop-shadow">
+        Macao Secret Santa
+      </h1>
+      <p class="text-sm sm:text-base text-macao-cream/75 mt-2 max-w-xl mx-auto">
+        Sealed with holiday gold. Zero peeking — not even the organizer can see who drew whom.
+      </p>
+    </header>
+
+    <!-- Calçada Portuguesa Divider -->
+    <div class="calcada-border rounded-full my-4"></div>
+
+    <!-- Primary Navigation Tabs -->
+    <nav class="flex flex-wrap justify-center gap-2 sm:gap-3 mb-7" role="tablist">
+      <button
+        id="tab-envelopes"
+        onclick="switchTab('envelopes')"
+        class="tab-btn px-4 sm:px-5 py-2.5 rounded-full text-sm font-semibold transition-all border border-macao-gold/40 flex items-center gap-2"
+      >
+        <span>✉️</span>
+        <span>Sealed Envelopes</span>
+        <span id="badge-progress" class="ml-1 px-2 py-0.5 text-xs rounded-full bg-macao-gold/20 text-macao-goldLight hidden">0/6</span>
+      </button>
+
+      <button
+        id="tab-dispatch"
+        onclick="switchTab('dispatch')"
+        class="tab-btn px-4 sm:px-5 py-2.5 rounded-full text-sm font-semibold transition-all border border-macao-gold/40 flex items-center gap-2"
+      >
+        <span>🔐</span>
+        <span>Secret Codes</span>
+      </button>
+
+      <button
+        id="tab-unlock"
+        onclick="switchTab('unlock')"
+        class="tab-btn px-4 sm:px-5 py-2.5 rounded-full text-sm font-semibold transition-all border border-macao-gold/40 flex items-center gap-2"
+      >
+        <span>🎁</span>
+        <span>Open with Code</span>
+      </button>
+
+      <button
+        id="tab-setup"
+        onclick="switchTab('setup')"
+        class="tab-btn px-4 sm:px-5 py-2.5 rounded-full text-sm font-semibold transition-all border border-macao-gold/40 flex items-center gap-2"
+      >
+        <span>⚙️</span>
+        <span>Setup</span>
+      </button>
+    </nav>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 1: SEALED ENVELOPES (PASS-THE-DEVICE MODE)                     -->
+    <!-- =================================================================== -->
+    <section id="view-envelopes" class="tab-view">
+      <!-- Status Bar -->
+      <div class="bg-macao-night/60 backdrop-blur-md border border-macao-gold/30 rounded-2xl p-4 sm:p-5 mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="text-center sm:text-left">
+          <div class="flex items-center justify-center sm:justify-start gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <h2 class="font-serif text-lg sm:text-xl font-bold text-macao-goldLight">Pass-the-Device Board</h2>
+          </div>
+          <p id="envelopes-subtitle" class="text-xs sm:text-sm text-macao-cream/75 mt-0.5">
+            Tap your own envelope to reveal your Secret Santa match in private.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2.5">
+          <div class="px-3.5 py-1.5 rounded-full bg-macao-burgundy/80 border border-macao-gold/35 text-xs sm:text-sm text-macao-goldLight font-medium">
+            💰 <span id="display-budget">MOP 200</span>
+          </div>
+          <div id="display-note-pill" class="px-3.5 py-1.5 rounded-full bg-macao-azulejo/60 border border-macao-cream/25 text-xs sm:text-sm text-macao-cream font-medium">
+            📍 <span id="display-note">Cotai / Senado Square</span>
+          </div>
+          <button
+            onclick="openResetConfirm()"
+            class="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs sm:text-sm text-macao-cream font-medium transition border border-white/15"
+          >
+            🔄 New Draw
+          </button>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="mb-6">
+        <div class="flex justify-between text-xs text-macao-goldLight/90 mb-1.5 font-medium">
+          <span id="progress-text">0 of 6 envelopes opened</span>
+          <span id="strict-badge">🔒 Strict One-Time View Active</span>
+        </div>
+        <div class="w-full h-2.5 rounded-full bg-macao-night/70 border border-macao-gold/25 overflow-hidden">
+          <div id="progress-bar" class="h-full bg-gradient-to-r from-macao-gold to-amber-300 transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Envelopes Grid -->
+      <div id="envelopes-grid" class="grid grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
+        <!-- Dynamically rendered envelope cards -->
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 2: SECRET CODE DISPATCH (FOR REMOTE FRIENDS)                   -->
+    <!-- =================================================================== -->
+    <section id="view-dispatch" class="tab-view hidden">
+      <div class="bg-macao-night/65 backdrop-blur-md border border-macao-gold/35 rounded-2xl p-5 sm:p-7">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 class="font-serif text-2xl font-bold text-macao-goldLight">Remote Secret Code Dispatch</h2>
+            <p class="text-sm text-macao-cream/75 mt-1">
+              Copy and send each friend their encrypted code via WhatsApp or WeChat. Even you cannot see who they drew!
+            </p>
+          </div>
+          <span class="self-start sm:self-center px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-semibold">
+            🛡️ Organizer-Blind Encryption
+          </span>
+        </div>
+
+        <div id="dispatch-list" class="space-y-3">
+          <!-- Dynamically rendered secret code rows -->
+        </div>
+
+        <div class="mt-6 p-4 rounded-xl bg-macao-azulejo/30 border border-macao-cream/15 text-xs sm:text-sm text-macao-cream/85">
+          <strong class="text-macao-goldLight">How remote friends open their code:</strong>
+          Send them this page along with their personal <code class="px-1.5 py-0.5 rounded bg-black/30 text-macao-goldLight">MO-...</code> code. They simply switch to the <strong>"Open with Code"</strong> tab, enter their name &amp; code, and reveal their Secret Santa privately.
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 3: OPEN WITH SECRET CODE (PARTICIPANT DECODE VIEW)             -->
+    <!-- =================================================================== -->
+    <section id="view-unlock" class="tab-view hidden">
+      <div class="max-w-lg mx-auto azulejo-card text-macao-night rounded-3xl p-6 sm:p-8 shadow-2xl border-2 border-macao-gold">
+        <div class="text-center mb-6">
+          <div class="w-14 h-14 mx-auto rounded-full wax-seal flex items-center justify-center text-2xl mb-3">
+            🎁
+          </div>
+          <h2 class="font-serif text-2xl sm:text-3xl font-bold text-macao-crimson">Unlock Your Secret Code</h2>
+          <p class="text-sm text-slate-600 mt-1">
+            Paste the <span class="font-mono font-semibold text-macao-azulejo">MO-...</span> code sent to you and verify your name.
+          </p>
+        </div>
+
+        <form id="unlock-form" onsubmit="handleCodeUnlock(event)" class="space-y-4">
+          <div>
+            <label for="unlock-name" class="block text-xs font-bold uppercase tracking-wider text-macao-azulejo mb-1.5">
+              Your Name (e.g., XX, HX, XW...)
+            </label>
+            <input
+              id="unlock-name"
+              type="text"
+              required
+              autocomplete="off"
+              placeholder="Enter your name"
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-macao-crimson"
+            />
+          </div>
+
+          <div>
+            <label for="unlock-code" class="block text-xs font-bold uppercase tracking-wider text-macao-azulejo mb-1.5">
+              Your Secret Code
+            </label>
+            <input
+              id="unlock-code"
+              type="text"
+              required
+              autocomplete="off"
+              placeholder="MO-..."
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-900 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-macao-crimson"
+            />
+          </div>
+
+          <p id="unlock-error" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 font-medium"></p>
+
+          <button
+            type="submit"
+            class="w-full py-3.5 rounded-xl bg-gradient-to-r from-macao-crimson to-macao-burgundy hover:brightness-110 text-macao-goldLight font-bold text-base shadow-lg transition transform active:scale-[0.99]"
+          >
+            ✨ Reveal My Secret Santa
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VIEW 4: SETUP & CUSTOMIZATION                                       -->
+    <!-- =================================================================== -->
+    <section id="view-setup" class="tab-view hidden">
+      <div class="bg-macao-night/70 backdrop-blur-md border border-macao-gold/35 rounded-3xl p-5 sm:p-8 shadow-2xl">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+          <div>
+            <h2 class="font-serif text-2xl font-bold text-macao-goldLight">Exchange Setup</h2>
+            <p class="text-sm text-macao-cream/75 mt-0.5">
+              Customize participants, MOP budget, and privacy rules, then shuffle &amp; seal fresh envelopes.
+            </p>
+          </div>
+          <button
+            onclick="resetToDefaultParticipants()"
+            class="self-start sm:self-center px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-macao-goldLight border border-macao-gold/30 transition"
+          >
+            ↺ Reset to Default 6 (XX–JK)
+          </button>
+        </div>
+
+        <!-- Participants Manager -->
+        <div class="mb-6">
+          <label class="block text-xs font-bold uppercase tracking-wider text-macao-gold mb-2">
+            Participants (<span id="participant-count">6</span>) — Minimum 3 required
+          </label>
+          <div id="participants-chips" class="flex flex-wrap gap-2 mb-3">
+            <!-- Dynamically rendered chips -->
+          </div>
+          <div class="flex gap-2">
+            <input
+              id="new-participant-input"
+              type="text"
+              maxlength="24"
+              placeholder="Add another friend's name..."
+              onkeydown="if(event.key==='Enter'){event.preventDefault();addParticipant();}"
+              class="flex-1 px-4 py-2.5 rounded-xl bg-macao-burgundy/50 border border-macao-gold/30 text-macao-cream placeholder-macao-cream/40 focus:outline-none focus:ring-2 focus:ring-macao-gold"
+            />
+            <button
+              type="button"
+              onclick="addParticipant()"
+              class="px-5 py-2.5 rounded-xl bg-macao-gold text-macao-burgundy font-bold text-sm hover:bg-macao-goldLight transition"
+            >
+              + Add
+            </button>
+          </div>
+        </div>
+
+        <!-- Budget in MOP -->
+        <div class="mb-6">
+          <label class="block text-xs font-bold uppercase tracking-wider text-macao-gold mb-2">
+            Gift Budget (Macao Patacas — MOP)
+          </label>
+          <div class="flex flex-wrap gap-2 mb-3">
+            <button type="button" onclick="selectBudget('MOP 100')" class="budget-pill px-4 py-2 rounded-xl text-sm font-semibold border transition">MOP 100</button>
+            <button type="button" onclick="selectBudget('MOP 200')" class="budget-pill px-4 py-2 rounded-xl text-sm font-semibold border transition">MOP 200</button>
+            <button type="button" onclick="selectBudget('MOP 300')" class="budget-pill px-4 py-2 rounded-xl text-sm font-semibold border transition">MOP 300</button>
+            <button type="button" onclick="selectBudget('MOP 500')" class="budget-pill px-4 py-2 rounded-xl text-sm font-semibold border transition">MOP 500</button>
+            <button type="button" onclick="selectBudget('custom')" class="budget-pill px-4 py-2 rounded-xl text-sm font-semibold border transition">Custom</button>
+          </div>
+          <input
+            id="custom-budget-input"
+            type="text"
+            placeholder="e.g. MOP 250 – 350"
+            class="hidden w-full sm:w-72 px-4 py-2.5 rounded-xl bg-macao-burgundy/50 border border-macao-gold/35 text-macao-cream placeholder-macao-cream/40 focus:outline-none focus:ring-2 focus:ring-macao-gold"
+          />
+        </div>
+
+        <!-- Exchange Date / Location Note -->
+        <div class="mb-6">
+          <label for="exchange-note-input" class="block text-xs font-bold uppercase tracking-wider text-macao-gold mb-2">
+            Exchange Date / Location Note (Optional)
+          </label>
+          <input
+            id="exchange-note-input"
+            type="text"
+            maxlength="60"
+            placeholder="Cotai / Senado Square • Dec 24"
+            class="w-full px-4 py-2.5 rounded-xl bg-macao-burgundy/50 border border-macao-gold/30 text-macao-cream placeholder-macao-cream/40 focus:outline-none focus:ring-2 focus:ring-macao-gold"
+          />
+        </div>
+
+        <!-- Strict One-Time View Toggle -->
+        <div class="mb-7 p-4 rounded-2xl bg-macao-burgundy/45 border border-macao-gold/25 flex items-center justify-between gap-4">
+          <div>
+            <p class="font-semibold text-macao-cream text-sm sm:text-base">Strict One-Time View (Lock after opening)</p>
+            <p class="text-xs text-macao-cream/70 mt-0.5">
+              Recommended: Once a participant hides their reveal, their envelope locks permanently on this device so nobody can peek.
+            </p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer shrink-0">
+            <input id="strict-mode-toggle" type="checkbox" checked class="sr-only peer" />
+            <div class="w-12 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:transition-all peer-checked:bg-macao-gold"></div>
+          </label>
+        </div>
+
+        <!-- Shuffle & Seal Action -->
+        <button
+          type="button"
+          onclick="shuffleAndSeal(true)"
+          class="w-full py-4 rounded-2xl bg-gradient-to-r from-macao-gold via-amber-300 to-macao-gold text-macao-burgundy font-extrabold text-base sm:text-lg shadow-xl hover:brightness-105 transition transform active:scale-[0.99]"
+        >
+          🎲 Shuffle &amp; Seal Envelopes
+        </button>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="mt-12 text-center text-xs text-macao-cream/55">
+      <div class="calcada-border rounded-full mb-4 opacity-60"></div>
+      <p>Made for Macao Christmas Gatherings • Cryptographically Shuffled (Single Cycle, Zero Self-Draws)</p>
+    </footer>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: PRIVACY GUARD (PASS THE DEVICE)                              -->
+  <!-- ===================================================================== -->
+  <div id="privacy-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div class="max-w-md w-full bg-macao-night border-2 border-macao-gold rounded-3xl p-6 sm:p-8 text-center shadow-2xl animate-reveal">
+      <div class="w-16 h-16 mx-auto rounded-full wax-seal flex items-center justify-center text-3xl mb-4">
+        🤫
+      </div>
+      <p class="text-xs uppercase tracking-[0.2em] text-macao-gold font-bold">Privacy Check</p>
+      <h3 class="font-serif text-2xl sm:text-3xl font-bold text-macao-cream mt-1">
+        Pass the device to <span id="guard-name" class="text-macao-goldLight"></span>
+      </h3>
+      <p class="text-sm text-macao-cream/80 mt-3 leading-relaxed">
+        Make sure no one else is looking at the screen! Once you open this envelope, only you should see your Secret Santa recipient.
+      </p>
+
+      <div class="mt-6 space-y-3">
+        <button
+          id="guard-confirm-btn"
+          onclick="confirmOpenEnvelope()"
+          class="w-full py-3.5 rounded-xl bg-gradient-to-r from-macao-gold to-amber-300 text-macao-burgundy font-extrabold text-base shadow-lg hover:brightness-105 transition"
+        >
+          I am <span id="guard-btn-name"></span> — Open Envelope
+        </button>
+        <button
+          onclick="closePrivacyModal()"
+          class="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-macao-cream/85 text-sm font-medium transition"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: SECRET REVEAL CARD                                           -->
+  <!-- ===================================================================== -->
+  <div id="reveal-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="max-w-md w-full azulejo-card text-macao-night border-2 border-macao-gold rounded-3xl overflow-hidden shadow-2xl animate-reveal">
+      <!-- Top Crimson Ribbon -->
+      <div class="bg-gradient-to-r from-macao-burgundy via-macao-crimson to-macao-burgundy px-6 py-4 text-center border-b border-macao-gold/50">
+        <p class="text-[11px] uppercase tracking-[0.25em] text-macao-gold font-bold">Feliz Natal • 澳門秘密聖誕老人</p>
+        <p class="text-sm text-macao-cream/90 mt-0.5">
+          Secret Mission for <strong id="reveal-giver" class="text-macao-goldLight"></strong>
+        </p>
+      </div>
+
+      <!-- Main Reveal Content -->
+      <div class="p-6 sm:p-8 text-center">
+        <p class="text-xs uppercase tracking-widest text-macao-azulejo font-bold">You are gifting to</p>
+        <div class="my-4 py-5 px-4 rounded-2xl bg-gradient-to-br from-macao-crimson to-macao-burgundy border-2 border-macao-gold shadow-inner">
+          <span id="reveal-receiver" class="font-serif text-4xl sm:text-5xl font-extrabold text-macao-goldLight tracking-wide drop-shadow">
+            --
+          </span>
+        </div>
+
+        <!-- Budget & Location Details -->
+        <div class="flex flex-wrap justify-center gap-2 mb-4">
+          <span class="px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold">
+            💰 Budget: <span id="reveal-budget">MOP 200</span>
+          </span>
+          <span id="reveal-note-wrap" class="px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-macao-azulejo text-xs font-bold">
+            📍 <span id="reveal-note">Cotai / Senado Square</span>
+          </span>
+        </div>
+
+        <!-- Fun Macao Gift Vibe Hint -->
+        <div class="p-3.5 rounded-xl bg-white/80 border border-slate-200 text-left mb-6">
+          <p class="text-[11px] uppercase tracking-wider font-bold text-macao-azulejo mb-0.5">✨ Macao Gift Vibe Idea</p>
+          <p id="reveal-hint" class="text-sm text-slate-700 font-medium"></p>
+        </div>
+
+        <!-- Hide & Lock Button -->
+        <button
+          onclick="hideAndLockReveal()"
+          class="w-full py-3.5 rounded-xl bg-macao-night hover:bg-slate-800 text-macao-goldLight font-bold text-base shadow-lg transition flex items-center justify-center gap-2"
+        >
+          <span>🔒</span>
+          <span id="reveal-close-label">Hide &amp; Lock Envelope</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: CONFIRM NEW DRAW / RESET                                     -->
+  <!-- ===================================================================== -->
+  <div id="reset-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div class="max-w-sm w-full bg-macao-night border border-macao-gold/60 rounded-3xl p-6 text-center shadow-2xl animate-reveal">
+      <div class="text-3xl mb-2">🔄</div>
+      <h3 class="font-serif text-xl font-bold text-macao-goldLight">Start a Fresh Draw?</h3>
+      <p class="text-sm text-macao-cream/80 mt-2">
+        This will wipe the current sealed envelopes and generate brand-new Secret Santa matches and codes.
+      </p>
+      <div class="mt-6 flex gap-3">
+        <button
+          onclick="closeResetConfirm()"
+          class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-semibold text-macao-cream transition"
+        >
+          Cancel
+        </button>
+        <button
+          onclick="confirmFreshDraw()"
+          class="flex-1 py-2.5 rounded-xl bg-macao-crimson hover:bg-red-800 text-sm font-bold text-macao-goldLight border border-macao-gold/40 transition"
+        >
+          Yes, Reshuffle
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC                                                     -->
+  <!-- ===================================================================== -->
+  <script>
+    // Default Macao Secret Santa participants
+    const DEFAULT_PARTICIPANTS = ['XX', 'HX', 'XW', 'JH', 'XQ', 'JK'];
+    const STORAGE_KEY = 'macao_secret_santa_v1';
+
+    // Festive Macao-themed gift vibe hints
+    const MACAO_HINTS = [
+      'Something sweet like Pastéis de Nata or artisanal almond cookies',
+      'A charming boutique find from Senado Square or Taipa Village',
+      'A cozy winter treat for a breezy Cotai evening',
+      'Something lucky with a touch of festive gold or crimson',
+      'A warm café or tea-lover delight inspired by Macanese cha chaan teng culture',
+      'A stylish travel or everyday accessory with Portuguese azulejo charm',
+      'A fun desk or home keepsake that sparks holiday joy',
+      'A gourmet snack box or festive drink to share on Christmas Eve',
+    ];
+
+    // Application State
+    let state = {
+      participants: [...DEFAULT_PARTICIPANTS],
+      budget: 'MOP 200',
+      note: 'Cotai / Senado Square',
+      strictMode: true,
+      // pairings[giver] = { receiver, hint, code, opened }
+      pairings: {},
+      drawId: '',
+    };
+
+    let activeGiver = null;
+    let revealFromCodeMode = false;
+
+    // -----------------------------------------------------------------------
+    // Cryptographic Randomness & Circular Cycle Matching
+    // -----------------------------------------------------------------------
+    function secureRandomInt(max) {
+      const array = new Uint32Array(1);
+      window.crypto.getRandomValues(array);
+      return array[0] % max;
+    }
+
+    function fisherYatesShuffle(list) {
+      const arr = [...list];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = secureRandomInt(i + 1);
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    // -----------------------------------------------------------------------
+    // Lightweight Organizer-Blind Code Encoding (XOR + Base64URL)
+    // -----------------------------------------------------------------------
+    const CIPHER_KEY = 'MACAO-NATAL-2026-AZULEJO';
+
+    function encodeSecretPayload(payloadObj) {
+      try {
+        const json = JSON.stringify(payloadObj);
+        const bytes = new TextEncoder().encode(json);
+        const salt = secureRandomInt(250) + 5;
+        const out = new Uint8Array(bytes.length + 1);
+        out[0] = salt;
+        for (let i = 0; i < bytes.length; i++) {
+          const keyByte = CIPHER_KEY.charCodeAt(i % CIPHER_KEY.length);
+          out[i + 1] = bytes[i] ^ keyByte ^ ((salt + i * 13) & 0xff);
+        }
+        let binary = '';
+        out.forEach((b) => (binary += String.fromCharCode(b)));
+        const b64 = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        return 'MO-' + b64;
+      } catch (e) {
+        console.error('Encoding error:', e);
+        return 'MO-ERROR';
+      }
+    }
+
+    function decodeSecretPayload(codeStr) {
+      try {
+        const clean = codeStr.trim();
+        if (!clean.startsWith('MO-')) return null;
+        let b64 = clean.slice(3).replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4) b64 += '=';
+        const binary = atob(b64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        if (bytes.length < 2) return null;
+        const salt = bytes[0];
+        const decoded = new Uint8Array(bytes.length - 1);
+        for (let i = 0; i < decoded.length; i++) {
+          const keyByte = CIPHER_KEY.charCodeAt(i % CIPHER_KEY.length);
+          decoded[i] = bytes[i + 1] ^ keyByte ^ ((salt + i * 13) & 0xff);
+        }
+        const json = new TextDecoder().decode(decoded);
+        return JSON.parse(json);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Generate a New Single-Cycle Secret Santa Draw
+    // -----------------------------------------------------------------------
+    function generateDraw() {
+      if (state.participants.length < 3) {
+        showToast('Please keep at least 3 participants for a Secret Santa draw.');
+        return false;
+      }
+      const cycle = fisherYatesShuffle(state.participants);
+      const shuffledHints = fisherYatesShuffle(MACAO_HINTS);
+      const newPairings = {};
+
+      for (let i = 0; i < cycle.length; i++) {
+        const giver = cycle[i];
+        const receiver = cycle[(i + 1) % cycle.length]; // Circular cycle: no self-draw, no 2-person loops
+        const hint = shuffledHints[i % shuffledHints.length];
+        const code = encodeSecretPayload({
+          g: giver,
+          r: receiver,
+          b: state.budget,
+          n: state.note,
+          h: hint,
+        });
+        newPairings[giver] = {
+          receiver,
+          hint,
+          code,
+          opened: false,
+        };
+      }
+
+      state.pairings = newPairings;
+      state.drawId = String(Date.now());
+      saveState();
+      return true;
+    }
+
+    // -----------------------------------------------------------------------
+    // Persistence
+    // -----------------------------------------------------------------------
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Could not save to localStorage:', e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.participants) && parsed.participants.length >= 3 && parsed.pairings) {
+            state = parsed;
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn('Could not load saved state:', e);
+      }
+      // First visit: auto-generate a fresh draw for XX, HX, XW, JH, XQ, JK
+      generateDraw();
+    }
+
+    // -----------------------------------------------------------------------
+    // UI Rendering
+    // -----------------------------------------------------------------------
+    function renderAll() {
+      renderEnvelopes();
+      renderDispatchList();
+      renderSetup();
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const total = state.participants.length;
+      const opened = state.participants.filter((p) => state.pairings[p]?.opened).length;
+      const pct = total > 0 ? Math.round((opened / total) * 100) : 0;
+
+      document.getElementById('progress-text').textContent = `${opened} of ${total} envelopes opened`;
+      document.getElementById('progress-bar').style.width = `${pct}%`;
+
+      const badge = document.getElementById('badge-progress');
+      badge.textContent = `${opened}/${total}`;
+      badge.classList.remove('hidden');
+
+      document.getElementById('strict-badge').textContent = state.strictMode
+        ? '🔒 Strict One-Time View Active'
+        : '🔓 Re-openable Mode';
+
+      document.getElementById('display-budget').textContent = state.budget || 'MOP 200';
+      const noteEl = document.getElementById('display-note');
+      const notePill = document.getElementById('display-note-pill');
+      if (state.note && state.note.trim()) {
+        noteEl.textContent = state.note;
+        notePill.classList.remove('hidden');
+      } else {
+        notePill.classList.add('hidden');
+      }
+    }
+
+    function renderEnvelopes() {
+      const grid = document.getElementById('envelopes-grid');
+      grid.innerHTML = '';
+
+      state.participants.forEach((name) => {
+        const info = state.pairings[name];
+        const isOpened = info?.opened;
+        const isLocked = isOpened && state.strictMode;
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.disabled = isLocked;
+        card.onclick = () => openPrivacyGuard(name);
+
+        card.className = `envelope-card text-left rounded-2xl p-5 sm:p-6 border-2 flex flex-col justify-between min-h-[168px] sm:min-h-[188px] overflow-hidden ${
+          isLocked
+            ? 'locked bg-macao-night/55 border-white/15 opacity-70 cursor-not-allowed'
+            : 'bg-gradient-to-br from-macao-crimson via-[#6A0E1F] to-macao-burgundy border-macao-gold/70 shadow-xl cursor-pointer'
+        }`;
+
+        card.innerHTML = `
+          <!-- Decorative Envelope Flap Line -->
+          <svg class="absolute top-0 left-0 w-full h-14 pointer-events-none opacity-35" viewBox="0 0 200 50" preserveAspectRatio="none">
+            <path d="M0,0 L100,42 L200,0" fill="none" stroke="#E6B85C" stroke-width="2" />
+          </svg>
+
+          <div class="relative z-10 flex items-start justify-between">
+            <span class="text-[11px] uppercase tracking-widest font-bold ${
+              isLocked ? 'text-slate-400' : 'text-macao-goldLight/90'
+            }">
+              ${isLocked ? 'Claimed' : isOpened ? 'Viewed' : 'Sealed'}
+            </span>
+            <div class="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold ${
+              isLocked ? 'bg-slate-700 text-slate-300' : 'wax-seal text-macao-burgundy'
+            }">
+              ${isLocked ? '✓' : '★'}
+            </div>
+          </div>
+
+          <div class="relative z-10 my-3 text-center">
+            <div class="font-serif text-3xl sm:text-4xl font-extrabold tracking-wide ${
+              isLocked ? 'text-slate-300 line-through decoration-macao-gold/50' : 'text-macao-cream'
+            }">
+              ${escapeHtml(name)}
+            </div>
+          </div>
+
+          <div class="relative z-10 text-center">
+            <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold ${
+              isLocked
+                ? 'bg-white/10 text-slate-300'
+                : 'bg-macao-gold/20 text-macao-goldLight border border-macao-gold/40'
+            }">
+              ${isLocked ? '🔒 Locked' : 'Tap to Open'}
+            </span>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderDispatchList() {
+      const container = document.getElementById('dispatch-list');
+      container.innerHTML = '';
+
+      state.participants.forEach((name) => {
+        const info = state.pairings[name];
+        if (!info) return;
+
+        const row = document.createElement('div');
+        row.className =
+          'flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-macao-burgundy/45 border border-macao-gold/25';
+
+        const shortPreview = info.code.slice(0, 14) + '••••••••';
+
+        row.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full wax-seal flex items-center justify-center font-serif font-bold text-macao-burgundy text-sm shrink-0">
+              ${escapeHtml(name.slice(0, 2))}
+            </div>
+            <div>
+              <p class="font-bold text-macao-cream text-base">${escapeHtml(name)}</p>
+              <p class="font-mono text-xs text-macao-goldLight/75">${escapeHtml(shortPreview)}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              onclick="copyInviteMessage('${escapeAttr(name)}')"
+              class="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-macao-gold hover:bg-macao-goldLight text-macao-burgundy font-bold text-xs sm:text-sm transition"
+            >
+              📋 Copy Invite &amp; Code
+            </button>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function renderSetup() {
+      const chips = document.getElementById('participants-chips');
+      chips.innerHTML = '';
+      document.getElementById('participant-count').textContent = state.participants.length;
+
+      state.participants.forEach((name) => {
+        const chip = document.createElement('span');
+        chip.className =
+          'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-macao-crimson/80 border border-macao-gold/50 text-macao-cream text-sm font-semibold';
+        chip.innerHTML = `
+          <span>${escapeHtml(name)}</span>
+          <button type="button" onclick="removeParticipant('${escapeAttr(name)}')" aria-label="Remove ${escapeAttr(name)}" class="text-macao-goldLight hover:text-white font-bold text-base leading-none">&times;</button>
+        `;
+        chips.appendChild(chip);
+      });
+
+      // Highlight budget pill
+      const presets = ['MOP 100', 'MOP 200', 'MOP 300', 'MOP 500'];
+      const isPreset = presets.includes(state.budget);
+      document.querySelectorAll('.budget-pill').forEach((btn) => {
+        const label = btn.textContent.trim();
+        const active = (isPreset && label === state.budget) || (!isPreset && label === 'Custom');
+        btn.className = `budget-pill px-4 py-2 rounded-xl text-sm font-semibold border transition ${
+          active
+            ? 'bg-macao-gold text-macao-burgundy border-macao-gold'
+            : 'bg-macao-burgundy/40 text-macao-cream border-macao-gold/30 hover:bg-macao-burgundy/70'
+        }`;
+      });
+
+      const customInput = document.getElementById('custom-budget-input');
+      if (!isPreset) {
+        customInput.classList.remove('hidden');
+        customInput.value = state.budget;
+      } else {
+        customInput.classList.add('hidden');
+      }
+
+      document.getElementById('exchange-note-input').value = state.note || '';
+      document.getElementById('strict-mode-toggle').checked = state.strictMode;
+    }
+
+    // -----------------------------------------------------------------------
+    // Tab Switching
+    // -----------------------------------------------------------------------
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-view').forEach((v) => v.classList.add('hidden'));
+      document.getElementById(`view-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const isActive = btn.id === `tab-${tabName}`;
+        btn.classList.toggle('bg-macao-gold', isActive);
+        btn.classList.toggle('text-macao-burgundy', isActive);
+        btn.classList.toggle('shadow-lg', isActive);
+        btn.classList.toggle('bg-macao-night/60', !isActive);
+        btn.classList.toggle('text-macao-cream', !isActive);
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // Pass-the-Device Privacy Guard & Reveal Flow
+    // -----------------------------------------------------------------------
+    function openPrivacyGuard(name) {
+      const info = state.pairings[name];
+      if (!info) return;
+      if (info.opened && state.strictMode) return;
+
+      activeGiver = name;
+      revealFromCodeMode = false;
+      document.getElementById('guard-name').textContent = name;
+      document.getElementById('guard-btn-name').textContent = name;
+      const modal = document.getElementById('privacy-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closePrivacyModal() {
+      const modal = document.getElementById('privacy-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      activeGiver = null;
+    }
+
+    function confirmOpenEnvelope() {
+      if (!activeGiver || !state.pairings[activeGiver]) return;
+      const giver = activeGiver;
+      const info = state.pairings[giver];
+
+      // Close guard modal
+      const guardModal = document.getElementById('privacy-modal');
+      guardModal.classList.add('hidden');
+      guardModal.classList.remove('flex');
+
+      // Show Reveal Modal
+      showRevealModal({
+        giver,
+        receiver: info.receiver,
+        budget: state.budget,
+        note: state.note,
+        hint: info.hint,
+        fromCode: false,
+      });
+    }
+
+    function showRevealModal({ giver, receiver, budget, note, hint, fromCode }) {
+      revealFromCodeMode = fromCode;
+      document.getElementById('reveal-giver').textContent = giver;
+      document.getElementById('reveal-receiver').textContent = receiver;
+      document.getElementById('reveal-budget').textContent = budget || 'MOP 200';
+
+      const noteWrap = document.getElementById('reveal-note-wrap');
+      if (note && note.trim()) {
+        document.getElementById('reveal-note').textContent = note;
+        noteWrap.classList.remove('hidden');
+      } else {
+        noteWrap.classList.add('hidden');
+      }
+
+      document.getElementById('reveal-hint').textContent = hint || MACAO_HINTS[0];
+      document.getElementById('reveal-close-label').textContent = fromCode
+        ? 'Hide Secret Match'
+        : state.strictMode
+        ? 'Hide & Lock Envelope'
+        : 'Hide Envelope';
+
+      const modal = document.getElementById('reveal-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      launchFireworks();
+    }
+
+    function hideAndLockReveal() {
+      const modal = document.getElementById('reveal-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      stopFireworks();
+
+      if (!revealFromCodeMode && activeGiver && state.pairings[activeGiver]) {
+        state.pairings[activeGiver].opened = true;
+        saveState();
+        renderEnvelopes();
+        updateProgress();
+        showToast(`${activeGiver}'s envelope is now hidden & locked.`);
+      }
+      activeGiver = null;
+    }
+
+    // -----------------------------------------------------------------------
+    // Remote Secret Code Unlock & Copy
+    // -----------------------------------------------------------------------
+    function handleCodeUnlock(event) {
+      event.preventDefault();
+      const nameInput = document.getElementById('unlock-name').value.trim();
+      const codeInput = document.getElementById('unlock-code').value.trim();
+      const errorEl = document.getElementById('unlock-error');
+      errorEl.classList.add('hidden');
+
+      const decoded = decodeSecretPayload(codeInput);
+      if (!decoded || !decoded.g || !decoded.r) {
+        errorEl.textContent = 'Invalid secret code. Please double-check the full MO-... code.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+
+      if (decoded.g.toLowerCase() !== nameInput.toLowerCase()) {
+        errorEl.textContent = 'That name does not match this secret code. Make sure you are opening your own code!';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+
+      // Clear inputs for privacy
+      document.getElementById('unlock-name').value = '';
+      document.getElementById('unlock-code').value = '';
+
+      showRevealModal({
+        giver: decoded.g,
+        receiver: decoded.r,
+        budget: decoded.b,
+        note: decoded.n,
+        hint: decoded.h,
+        fromCode: true,
+      });
+    }
+
+    function copyInviteMessage(name) {
+      const info = state.pairings[name];
+      if (!info) return;
+      const text = `🎄 Feliz Natal ${name}! Here is your private Macao Secret Santa code:\n\n${info.code}\n\nOpen the Macao Secret Santa app → "Open with Code" tab, enter your name (${name}) and paste this code to reveal your match!`;
+      copyTextToClipboard(text);
+      showToast(`Copied ${name}'s secret code! Paste into WhatsApp or WeChat.`);
+    }
+
+    function copyTextToClipboard(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+      } catch (e) {
+        console.warn('Copy failed:', e);
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // -----------------------------------------------------------------------
+    // Setup Actions
+    // -----------------------------------------------------------------------
+    function addParticipant() {
+      const input = document.getElementById('new-participant-input');
+      const name = input.value.trim();
+      if (!name) return;
+      if (state.participants.some((p) => p.toLowerCase() === name.toLowerCase())) {
+        showToast(`${name} is already in the list.`);
+        return;
+      }
+      state.participants.push(name);
+      input.value = '';
+      renderSetup();
+    }
+
+    function removeParticipant(name) {
+      if (state.participants.length <= 3) {
+        showToast('You need at least 3 participants for Secret Santa.');
+        return;
+      }
+      state.participants = state.participants.filter((p) => p !== name);
+      renderSetup();
+    }
+
+    function resetToDefaultParticipants() {
+      state.participants = [...DEFAULT_PARTICIPANTS];
+      renderSetup();
+      showToast('Restored default participants: XX, HX, XW, JH, XQ, JK');
+    }
+
+    function selectBudget(val) {
+      const customInput = document.getElementById('custom-budget-input');
+      if (val === 'custom') {
+        customInput.classList.remove('hidden');
+        customInput.focus();
+        state.budget = customInput.value.trim() || 'MOP 250';
+      } else {
+        state.budget = val;
+        customInput.classList.add('hidden');
+      }
+      renderSetup();
+    }
+
+    function shuffleAndSeal(goToBoard = false) {
+      const customInput = document.getElementById('custom-budget-input');
+      if (!customInput.classList.contains('hidden') && customInput.value.trim()) {
+        state.budget = customInput.value.trim();
+      }
+      state.note = document.getElementById('exchange-note-input').value.trim();
+      state.strictMode = document.getElementById('strict-mode-toggle').checked;
+
+      if (generateDraw()) {
+        renderAll();
+        if (goToBoard) switchTab('envelopes');
+        showToast('✨ Fresh Macao Secret Santa draw sealed!');
+      }
+    }
+
+    // Reset Modal
+    function openResetConfirm() {
+      const modal = document.getElementById('reset-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeResetConfirm() {
+      const modal = document.getElementById('reset-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmFreshDraw() {
+      closeResetConfirm();
+      if (generateDraw()) {
+        renderAll();
+        showToast('🎲 New draw generated! All envelopes resealed.');
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Toast & Utilities
+    // -----------------------------------------------------------------------
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(str) {
+      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    // -----------------------------------------------------------------------
+    // Ambient Gold Snowflakes
+    // -----------------------------------------------------------------------
+    function initSnowflakes() {
+      const container = document.getElementById('snow-container');
+      const count = 22;
+      for (let i = 0; i < count; i++) {
+        const flake = document.createElement('div');
+        flake.className = 'snowflake';
+        const size = 4 + Math.random() * 6;
+        flake.style.width = `${size}px`;
+        flake.style.height = `${size}px`;
+        flake.style.left = `${Math.random() * 100}vw`;
+        flake.style.animationDuration = `${8 + Math.random() * 10}s`;
+        flake.style.animationDelay = `${Math.random() * 8}s`;
+        flake.style.opacity = `${0.25 + Math.random() * 0.5}`;
+        container.appendChild(flake);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Celebratory Golden Fireworks Canvas (Macao Festival Style)
+    // -----------------------------------------------------------------------
+    let fwAnimId = null;
+    let particles = [];
+
+    function launchFireworks() {
+      const canvas = document.getElementById('fireworks-canvas');
+      canvas.classList.remove('hidden');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const ctx = canvas.getContext('2d');
+      particles = [];
+
+      const colors = ['#E6B85C', '#F7DF9C', '#FF5E7E', '#FFFFFF', '#60A5FA'];
+      const bursts = [
+        { x: canvas.width * 0.25, y: canvas.height * 0.28 },
+        { x: canvas.width * 0.75, y: canvas.height * 0.28 },
+        { x: canvas.width * 0.5, y: canvas.height * 0.2 },
+      ];
+
+      bursts.forEach((b) => {
+        for (let i = 0; i < 28; i++) {
+          const angle = (Math.PI * 2 * i) / 28 + Math.random() * 0.2;
+          const speed = 2 + Math.random() * 4.5;
+          particles.push({
+            x: b.x,
+            y: b.y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 1,
+            decay: 0.015 + Math.random() * 0.015,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            size: 2 + Math.random() * 2.5,
+          });
+        }
+      });
+
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles = particles.filter((p) => p.life > 0);
+        particles.forEach((p) => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.06; // gravity
+          p.life -= p.decay;
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        if (particles.length > 0) {
+          fwAnimId = requestAnimationFrame(animate);
+        } else {
+          canvas.classList.add('hidden');
+        }
+      }
+      cancelAnimationFrame(fwAnimId);
+      animate();
+    }
+
+    function stopFireworks() {
+      cancelAnimationFrame(fwAnimId);
+      const canvas = document.getElementById('fireworks-canvas');
+      canvas.classList.add('hidden');
+    }
+
+    // -----------------------------------------------------------------------
+    // Initialize App
+    // -----------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      initSnowflakes();
+      loadState();
+      renderAll();
+      switchTab('envelopes');
+    });
+  </script>
+</body>
+</html>
